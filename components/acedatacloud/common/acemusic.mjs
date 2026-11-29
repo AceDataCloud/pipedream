@@ -1,3 +1,4 @@
+import { ConfigurationError } from "@pipedream/platform";
 import { requiredText } from "./utils.mjs";
 
 export const models = [
@@ -70,6 +71,7 @@ export async function submitMusic($, app, data, path = "/acemusic/audios") {
       timeout: 20000,
     });
   } catch (error) {
+    if (error instanceof ConfigurationError) throw error;
     const status = error?.response?.status || error?.status;
     if (status >= 400 && status < 500 && status !== 408) throw error;
     const detail = status
