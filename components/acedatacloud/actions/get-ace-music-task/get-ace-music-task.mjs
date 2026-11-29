@@ -33,7 +33,8 @@ export default {
       },
       timeout: 20000,
     });
-    if (task?.id !== id) {
+    const resultId = task?.response?.task_id;
+    if (task?.id !== id || (resultId != null && resultId !== id)) {
       throw new Error("ACE Music did not return the requested task. Check the original task ID and connected account.");
     }
     return task;

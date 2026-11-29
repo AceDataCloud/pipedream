@@ -7,7 +7,7 @@ Connect an [Ace Data Cloud application API token](https://platform.acedata.cloud
 
 ACE Music actions generate a song from a prompt or lyrics, import a reference MP3, cover a track, or blend two tracks. Each action makes one paid submission to the [ACE Music API](https://github.com/AceDataCloud/ACEMusicAPI) and returns its task ID. If a submission times out, check your task history before retrying.
 
-**Get ACE Music Task** takes the original `task_id` from a submission step and returns the current task record. The lookup is free and uses the connected account's Task API permission. Inspect `state` or `status` before using the result under `response`. The same action can read the original task ID returned by Import ACE Music Asset. [ACE Music task guide](https://docs.acedata.cloud/en/guides/acemusic/acemusic_tasks)
+**Get ACE Music Task** takes the original `task_id` from a submission step and returns the current task record. The lookup is free and uses the connected account's Task API permission. The same action can read the original task ID returned by Import ACE Music Asset. [Workflow setup](actions/get-ace-music-task/README.md) · [ACE Music task guide](https://docs.acedata.cloud/en/guides/acemusic/acemusic_tasks)
 
 Run `npm test` from this directory to exercise the chat and music actions with fixtures.
 

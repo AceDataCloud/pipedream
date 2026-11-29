@@ -412,6 +412,7 @@ test("the original task ID retrieves its current state or result in one free req
       id: "original",
       state: "succeeded",
       response: {
+        task_id: "original",
         data: [
           {
             id: "track-id",
@@ -480,6 +481,12 @@ test("task lookup rejects missing or unrelated results and preserves API errors"
     {},
     {
       id: "other",
+    },
+    {
+      id: "original",
+      response: {
+        task_id: "other",
+      },
     },
   ]) {
     await assert.rejects(action.run.call({
