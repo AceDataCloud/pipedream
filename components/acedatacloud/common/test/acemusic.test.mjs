@@ -1,5 +1,49 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import acedatacloud from "../../acedatacloud.app.mjs";
+
+test("the connected app rejects missing or blank credentials before the HTTP request", async () => {
+  const action = await loadAction("generate-ace-music-song");
+  const taskAction = await loadAction("get-ace-music-task");
+  const $ = {
+    export() { assert.fail("A disconnected action cannot export a submission"); },
+  };
+  for (const $auth of [
+    undefined,
+    {},
+    {
+      api_key: "",
+    },
+    {
+      api_key: "  ",
+    },
+  ]) {
+    const app = {
+      ...acedatacloud.methods,
+      $auth,
+    };
+    const error = {
+      name: "ConfigurationError",
+      message: "Connect an Ace Data Cloud account with an application API key.",
+    };
+    assert.throws(() => app.request({
+      $,
+      path: "/v1/models",
+    }), error);
+    await assert.rejects(action.run.call({
+      prompt: "Fixture prompt",
+      acedatacloud: app,
+    }, {
+      $,
+    }), error);
+    await assert.rejects(taskAction.run.call({
+      id: "original",
+      acedatacloud: app,
+    }, {
+      $,
+    }), error);
+  }
+});
 
 const lyric = "  [Verse]\nWalk home\n\n[Chorus]  \n";
 const model = "acemusic-v1.1";
@@ -351,4 +395,121 @@ test("reference import and reads share the assets endpoint", async () => {
       },
     ],
   ]);
+});
+
+test("the original task ID retrieves its current state or result in one free request", async () => {
+  const action = await loadAction("get-ace-music-task");
+  assert.equal(action.key, "acedatacloud-get-ace-music-task");
+  assert.equal(action.props.acedatacloud.app, "acedatacloud");
+  assert.equal(action.annotations.readOnlyHint, true);
+  const $ = {};
+  for (const task of [
+    {
+      id: "original",
+      state: "running",
+    },
+    {
+      id: "original",
+      state: "succeeded",
+      response: {
+        task_id: "original",
+        data: [
+          {
+            id: "track-id",
+            audio_url: "https://example.com/song.mp3",
+          },
+        ],
+      },
+    },
+    {
+      id: "original",
+      state: "failed",
+      response: {
+        error: {
+          code: "fixture_error",
+        },
+      },
+    },
+  ]) {
+    const calls = [];
+    const request = async (options) => {
+      calls.push(options);
+      return task;
+    };
+    const result = await action.run.call({
+      id: " original ",
+      acedatacloud: {
+        request,
+      },
+    }, {
+      $,
+    });
+    assert.deepEqual(result, task);
+    assert.deepEqual(calls, [
+      {
+        $,
+        path: "/acemusic/tasks",
+        method: "POST",
+        data: {
+          action: "retrieve",
+          id: "original",
+        },
+        timeout: 20000,
+      },
+    ]);
+  }
+});
+
+test("task lookup refuses blank IDs before invoking the account API", async () => {
+  const action = await loadAction("get-ace-music-task");
+  await assert.rejects(action.run.call({
+    id: " ",
+    acedatacloud: {
+      request: () => assert.fail("Blank task ID must not make a request"),
+    },
+  }, {
+    $: {},
+  }), /Task ID is required/);
+});
+
+test("task lookup rejects missing or unrelated results and preserves API errors", async () => {
+  const action = await loadAction("get-ace-music-task");
+  const context = {
+    $: {},
+  };
+  for (const task of [
+    {},
+    {
+      id: "other",
+    },
+    {
+      id: "original",
+      response: {
+        task_id: "other",
+      },
+    },
+  ]) {
+    await assert.rejects(action.run.call({
+      id: "original",
+      acedatacloud: {
+        request: async () => task,
+      },
+    }, context), /did not return the requested task/);
+  }
+  const error = Object.assign(new Error("Task not found"), {
+    response: {
+      status: 404,
+    },
+  });
+  let calls = 0;
+  await assert.rejects(action.run.call({
+    id: "original",
+    acedatacloud: {
+      request: async () => {
+        calls++;
+        throw error;
+      },
+    },
+  }, context), (actual) => actual === error);
+  assert.equal(calls, 1);
 });
